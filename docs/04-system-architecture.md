@@ -24,13 +24,13 @@ flowchart TB
   subgraph Client
     B[Browser]
   end
-  subgraph Frontend["Frontend/ — Next.js (App Router, TS, Tailwind, shadcn/ui)"]
+  subgraph Frontend["Web — src/app — Next.js (App Router, TS, Tailwind, shadcn/ui)"]
     RSC[Server Components / Pages]
     SA[Server Actions / API client]
     UI[Client Components]
     LG[lib: session, api client, zod schemas for UX]
   end
-  subgraph Backend["Backend/ — Express + TS (modular monolith)"]
+  subgraph Backend["API — src/server — Express + TS (modular monolith)"]
     MW[middleware: session → authz → validate → rate-limit]
     subgraph Modules[modules/* — feature modules]
       AUTH[auth]
@@ -120,7 +120,7 @@ request → requestID → rateLimit → session/authz → schema validate → co
 | **C. Prisma/ODM over Mongo** | Nice DX | Mongo support gaps, extra dep against AGENTS 7 |
 
 **Decisions:**
-1. One connection pool, injected via `shared/db`; repositories receive the DB handle (testable with in-memory fakes).
+1. One connection pool, injected via `src/database`; repositories receive the DB handle (testable with in-memory fakes).
 2. **Uniqueness in the data layer:** unique index `(journeyId, coachCode, seatNo, seq)` is the authority for BR-030 — application checks are optimizations only.
 3. **Transactions:** required for multi-leg all-or-nothing allocation (BR-036) and status+release atomicity (BR-042). Requires a **replica set** — a system constraint (`SC-004`). Local dev fallback: single-node replica set; if unavailable, a compensation saga (delete inserted legs on failure) — acceptable because leg insert is unique-indexed either way.
 4. Field-level sanitization at repository boundary; no `any` — repository signatures carry domain types from `*.types.ts`.
@@ -234,7 +234,7 @@ sequenceDiagram
 - **Consistency:** all state transitions through service layer with conditional updates (`findOneAndUpdate` with expected state) to avoid lost updates (BR-040).
 - **Testing (AGENTS 6):** services testable with fake repositories and fake gateway; route-level tests cover validation/authz failures; overlap logic tested exhaustively (doc 03 §5.2 table is the fixture set).
 - **Observability:** request id, structured logs, error counts; metrics deferred → MQ-045.
-- **Config:** `shared/config` reads env once, validates with Zod at boot; fail fast on missing vars.
+- **Config:** `src/lib/config` reads env once, validates with Zod at boot; fail fast on missing vars.
 
 ## 6. ADR index
 

@@ -20,7 +20,7 @@ Repo layout, architecture, and folder structure are defined in [`docs/README.md`
 - One concept, one name — reuse existing terms from `docs/` instead of inventing synonyms.
 
 ### 4. Business logic in feature modules
-- Domain logic lives inside the owning feature module (`Backend/src/modules/<feature>/` or `Frontend/src/features/<feature>/`).
+- Domain logic lives inside the owning feature module (`src/modules/<feature>/`); its UI slice lives in the same folder under `ui/`.
 - Routes/controllers stay thin: parse → authorize → call module → respond.
 - No logic in controllers, components, or shared code that belongs to a module.
 

@@ -10,7 +10,7 @@ Charter specifies a Modular Monolith. Domain rules (docs/03) span booking, alloc
 
 ## Decision
 
-`Backend/src/modules/<feature>/` where each module contains:
+`src/modules/<feature>/` where each module contains:
 
 ```
 <feature>.routes.ts     # HTTP wiring only (thin)
@@ -20,6 +20,7 @@ Charter specifies a Modular Monolith. Domain rules (docs/03) span booking, alloc
 <feature>.repository.ts # MongoDB access
 <feature>.types.ts      # module-local types
 index.ts                # public interface only
+ui/                     # web UI slice (components, hooks) — imports contracts, never services/repos
 ```
 
 Rules:

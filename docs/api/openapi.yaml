@@ -1,0 +1,194 @@
+openapi: 3.1.0
+info:
+  title: Railway Express API
+  version: 1.0.0
+  summary: REST API for the Railway Express ticket booking system.
+  description: |
+    Versioned REST contract for the modular monolith in `src/server/` (ADR-0006).
+    This document is the deliverable for **MQ-047** (OpenAPI contract). It does not
+    implement any endpoint; it defines the contract the implementation must satisfy.
+
+    ## Base path and naming
+
+    - All resources live under `/api/v1` (path versioning, ADR-0006 §1).
+    - Noun-based, plural, `kebab-case` paths (`/audit-logs`), sub-resources for
+      owned children (`/bookings/{bookingId}/payments`).
+    - Workflow docs (docs/02) use action shorthand (`POST /bookings/:id/pay`,
+      `POST /bookings/:id/refund`); the mapping is in the traceability table below.
+
+    ## Envelopes (ADR-0008 §2)
+
+    - Success: `{ "data": ... }`; list responses add `meta` (cursor pagination).
+    - Error: `{ "error": { "code", "message", "fields?", "details?", "requestId" } }`.
+      `code` is stable and machine-readable, `message` is display-safe.
+      `details` is an optional, code-specific payload (e.g. `SEAT_TAKEN` carries a
+      fresh availability read, required by WF-004 F2 / docs/04 §4).
+    - Stacks are never returned; every error carries `requestId`.
+
+    ## Error codes
+
+    | HTTP | Codes |
+    | --- | --- |
+    | 400 | `INVALID_PAYLOAD` (webhook body unparseable) |
+    | 401 | `UNAUTHENTICATED`, `SESSION_EXPIRED`, `INVALID_CREDENTIALS` |
+    | 403 | `FORBIDDEN`, `ACCOUNT_SUSPENDED`, `REFUND_LIMIT_EXCEEDED` |
+    | 404 | `BOOKING_NOT_FOUND`, `JOURNEY_NOT_FOUND`, `TRAIN_NOT_FOUND`, `ROUTE_NOT_FOUND`, `STATION_NOT_FOUND`, `PAYMENT_NOT_FOUND`, `REFUND_NOT_FOUND`, `USER_NOT_FOUND` (generic message, no existence hints - WF-009 F1) |
+    | 409 | `SEAT_TAKEN`, `HOLD_EXPIRED`, `INVALID_STATE_TRANSITION`, `DUPLICATE_IDEMPOTENCY_KEY`, `FARE_CHANGED`, `TRIP_DEPARTED`, `CANCEL_WINDOW_CLOSED`, `EMAIL_ALREADY_REGISTERED`, `VERSION_CONFLICT`, `LAST_ADMIN_ROLE_CHANGE` |
+    | 422 | `VALIDATION` with `fields[]` (ADR-0004) |
+    | 429 | `RATE_LIMITED` with `error.retryAfter` and `Retry-After` header |
+    | 500 | `INTERNAL` |
+    | 502 | `GATEWAY_UNAVAILABLE` (SSLCommerz unreachable) |
+    | 503 | `DB_UNAVAILABLE`, `GATEWAY_UNAVAILABLE` (verification not completed - webhook retry expected) |
+
+    ## Authentication and authorization (ADR-0005)
+
+    - Session = opaque id in an `httpOnly; Secure; SameSite=Lax` cookie
+      (`rxp_session`), stored server-side with a TTL - no JWT in the client.
+    - State-changing cookie-authenticated requests additionally require the
+      double-submit CSRF header `X-CSRF-Token` (value of the readable `rxp_csrf` cookie).
+    - Every operation declares `x-permission` (the PM-* catalog of docs/02 §2)
+      exactly as the role matrix in docs/02 §3 requires; the UI is never the gate.
+    - `/payments/ipn` runs the separate unauthenticated webhook pipeline
+      (`parse -> verify -> idempotent apply`, ADR-0006 §5): no session, no CSRF;
+      authenticity comes from the server-side validation API (BR-050), see
+      `components.securitySchemes.gatewayVerify`.
+
+    ## Input validation (ADR-0004)
+
+    Every request body, path param, and query param is validated at the boundary
+    (Zod in the implementation) -> `422` with `fields: [{ field, message, code? }]`.
+    Domain rules (overlap, policy windows, fare math) are service checks surfaced
+    as `409`/`422` domain codes, not as `VALIDATION`.
+
+    ## Pagination (cursor)
+
+    High-volume collections (search, bookings, support lookup, users, audit logs)
+    use `?cursor=<opaque>&limit=<1..100, default 20>` and respond with
+    `meta: { nextCursor, hasMore, limit }`. Master-data lists
+    (stations, trains, routes) are bounded and returned complete.
+    Ordering is newest-first unless noted.
+
+    ## Idempotency (BR-035, ADR-0006 §4)
+
+    - `Idempotency-Key` header (pattern `^[A-Za-z0-9_-]{8,128}$`, 24 h TTL) is
+      **required** on `POST /bookings` and `POST /bookings/{bookingId}/payments`.
+    - Replay with same key + same request body -> original resource returned with
+      `Idempotency-Replayed: true`.
+    - Same key + different body -> `409 DUPLICATE_IDEMPOTENCY_KEY`.
+    - Refunds are idempotent by natural key (BR-066): a duplicate request returns
+      the existing refund record.
+    - Gateway callbacks are idempotent by `gatewayTxnId` (BR-053): state advances
+      once; replays return `200` with `duplicate: true` and no change.
+
+    ## Conventions
+
+    - Money is always integer **minor units** (`amountMinor`) + `currency` (BDT
+      assumption -> MQ-020). Never floats.
+    - Timestamps are RFC 3339 UTC; `timeLocal` fields are station-local clock
+      times (timezone policy -> MQ-021).
+    - `x-status` values: absent = approved requirement; see "Pending requirements"
+      below for everything deliberately excluded from this contract.
+
+    ## Traceability
+
+    `x-requirement` / `x-permission` on every operation. FR ids are placeholders
+    until `docs/01-srs.md` exists (MQ-040), so traceability uses workflow (WF-),
+    permission (PM-), and business-rule (BR-) ids.
+
+    | Method | Path | Workflow | Permissions | Rules / ADR |
+    | --- | --- | --- | --- | --- |
+    | POST | /auth/register | WF-001 | PM-001 | ADR-0005 |
+    | POST | /auth/login | WF-002 | PM-002 | ADR-0005 §5 |
+    | POST | /auth/logout | - | session | ADR-0005 §1 |
+    | POST | /auth/me | - | PM-004 | ADR-0005 §6 |
+    | POST | /auth/password-reset/request | - | PM-003 | MQ-005 pending |
+    | POST | /auth/password-reset/confirm | - | PM-003 | MQ-005 pending |
+    | GET | /profile | - | PM-004 | docs/02 §2 |
+    | PATCH | /profile | - | PM-005 | docs/02 §2 |
+    | GET | /stations | WF-003 | PM-010 | BR-001 |
+    | GET | /trains | - | PM-022 | BR-010 |
+    | GET | /trains/{trainId} | - | PM-022 | BR-010 |
+    | POST | /trains | WF-008 S1 | PM-020 | BR-010/013 |
+    | PATCH | /trains/{trainId} | WF-008 S1 | PM-020 | BR-010 |
+    | GET | /routes | - | PM-022 | BR-002 |
+    | POST | /routes | WF-008 S2 | PM-021 | BR-001/002/003 |
+    | PATCH | /routes/{routeId} | WF-008 F3 | PM-021 | BR-005 (versioned) |
+    | POST | /journeys | WF-008 S2 | PM-021 | BR-012/013/056 |
+    | PATCH | /journeys/{journeyId} | WF-008 A1 | PM-021 | BR-005/014 |
+    | POST | /journeys/{journeyId}/cancel | WF-008 A2 | PM-021 | BR-067, MQ-019 pending |
+    | GET | /search/journeys | WF-003 | PM-010 | BR-022/025/056 |
+    | GET | /journeys/{journeyId}/availability | WF-004 | PM-010 | BR-022/025, E-02 |
+    | POST | /bookings | WF-004 | PM-011 | BR-030/035/036/056 |
+    | GET | /bookings | - | PM-012 | docs/02 §2 |
+    | GET | /bookings/{bookingId} | - | PM-012 | BR-045 |
+    | POST | /bookings/{bookingId}/cancel | WF-006 | PM-013 | BR-040/060/062 |
+    | POST | /bookings/{bookingId}/payments | WF-005 | PM-030 | BR-035/050 |
+    | GET | /bookings/{bookingId}/payment | WF-005 | PM-031 | BR-050 |
+    | GET | /payments/{paymentId} | - | PM-031/032 | PM-032 masking |
+    | POST | /payments/ipn | WF-005 F5 | webhook | BR-050/051/052/053/055 |
+    | POST | /bookings/{bookingId}/refunds | WF-007 | PM-016/017/033 | BR-063/064/065/066 |
+    | GET | /bookings/{bookingId}/refunds | - | PM-031/032 | docs/02 §2 |
+    | GET | /refunds/{refundId} | - | PM-032 | docs/02 §2 |
+    | GET | /support/bookings | WF-009 S1 | PM-006/014 | WF-009 F1 |
+    | GET | /support/bookings/{bookingId} | WF-009 S1 | PM-014 | PM-032 masked |
+    | POST | /support/bookings/{bookingId}/cancel | WF-006 A1 | PM-015 | BR-040, audit |
+    | GET | /users | WF-010 | PM-042 | docs/02 §2 |
+    | GET | /users/{userId} | WF-009/010 | PM-006/042 | docs/02 §2 |
+    | PATCH | /users/{userId}/role | WF-010 | PM-007 | A9/MQ-014 pending |
+    | POST | /users/{userId}/suspend | WF-010 A1 | PM-008 | MQ-014 pending |
+    | GET | /audit-logs | WF-008/010 | PM-041 | BR-040 |
+    | GET | /admin/dashboard | - | PM-040 | A6 pending |
+    | GET | /admin/analytics/bookings | - | PM-043 | SRS MQ-040 pending |
+
+    ## Pending requirements (deliberately NOT in this contract)
+
+    - **MQ-001/007** notification channels: no notification endpoints; password-reset mail dispatch depends on it.
+    - **MQ-003** cancellation/refund policy: `CANCEL_WINDOW_CLOSED` timing and refund entitlement values.
+    - **MQ-004** email verification: `POST /auth/verify-email` excluded (A3 unapproved).
+    - **MQ-005** password-reset ownership flow: token issuance details provisional.
+    - **MQ-006** Support refund ceiling / auto-approve threshold (`REFUND_LIMIT_EXCEEDED` value).
+    - **MQ-008** seat-hold TTL value (`holdExpiresAt` shown per response; default 10 min is an assumption).
+    - **MQ-010/011** late-IPN-after-expiry and reconciliation cadence (state `UNKNOWN` exists; resolution flow has no endpoint).
+    - **MQ-012** support identity-verification procedure before disclosure.
+    - **MQ-013** MFA step-up endpoints for Support/Administrator.
+    - **MQ-014** suspension authority / last-admin rule / unsuspend endpoint.
+    - **MQ-019** bulk cancellation+refund flow triggered by trip cancel.
+    - **MQ-021/024/044** timezone interpretation, class taxonomy, exact SSLCommerz IPN/validation contract + sandbox credentials (`x-pending: MQ-044` on the webhook schema).
+    - **MQ-047** addressed by this file; **MQ-040** FR ids pending SRS.
+
+servers:
+  - url: /api/v1
+    description: Versioned API root (host configured per environment).
+
+security:
+  - cookieAuth: []
+
+tags:
+  - name: auth
+    description: Registration, login, session, password reset (WF-001/002).
+  - name: profile
+    description: Own account profile (PM-004/005).
+  - name: stations
+    description: Station master data for search inputs (BR-001).
+  - name: trains
+    description: Train master data; writes are Administrator-only (PM-020/022).
+  - name: routes
+    description: Route master data, versioned edits (PM-021, BR-005).
+  - name: journeys
+    description: Dated runs (schedules): publish, edit, cancel trip (PM-021).
+  - name: search
+    description: Public journey search and OD-scoped availability (PM-010).
+  - name: bookings
+    description: Create, view, cancel own bookings (PM-011/012/013).
+  - name: payments
+    description: SSLCommerz session initiation, payment reads, IPN webhook (PM-030/031/032).
+  - name: refunds
+    description: Refund initiation and reads (PM-016/017/031/032/033).
+  - name: support
+    description: Support lookup and assisted actions (PM-006/014/015).
+  - name: users
+    description: User administration (PM-007/008/042).
+  - name: admin
+    description: Audit log, dashboard, analytics (PM-040/041/043).
+
+# __APPEND_POINT__

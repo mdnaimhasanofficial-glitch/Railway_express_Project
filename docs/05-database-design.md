@@ -336,7 +336,7 @@ Both writes run in one transaction. The `status`+`holdExpiresAt` filter is the *
 
 ### 5.4 Time source and clock skew
 
-`now` for all expiry predicates comes from a single configured clock (`shared/config`), and writes use `$currentDate` where the server clock is authoritative. Availability reads and writes must not mix clock sources (would produce phantom-free or phantom-held seats).
+`now` for all expiry predicates comes from a single configured clock (`src/lib/config`), and writes use `$currentDate` where the server clock is authoritative. Availability reads and writes must not mix clock sources (would produce phantom-free or phantom-held seats).
 
 ## 6. Temporary booking expiration — why application logic must validate it
 
