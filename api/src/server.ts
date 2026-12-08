@@ -7,9 +7,11 @@ app.get('/', (req, res) => {
 });
 
 async function main(): Promise<void> {
-  app.listen(port, async () => {
-    await connectDatabase();
+  // Connect first: auth (better-auth) builds its MongoDB handle on the first
+  // request, and boot must fail fast when the replica set is unreachable.
+  await connectDatabase();
 
+  app.listen(port, () => {
     console.log(`API listening on http://localhost:${port}`);
   });
 }

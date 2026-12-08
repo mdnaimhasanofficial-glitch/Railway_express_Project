@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express from 'express';
+import { authRouter } from './modules/auth/auth.routes';
 import { trainRouter } from './modules/train/train.routes';
 import paymentRouter from './modules/payment/payment.route';
 
@@ -7,6 +8,8 @@ import paymentRouter from './modules/payment/payment.route';
 const app = express();
 
 app.use(cors());
+// better-auth reads the raw body itself — must precede express.json().
+app.use(authRouter);
 app.use(express.json());
 
 app.use('/api', trainRouter);
