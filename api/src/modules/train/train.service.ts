@@ -1,5 +1,5 @@
 import Train, { type ITrain } from './train.model';
-import type { Types } from 'mongoose';
+import { isValidObjectId, type Types } from 'mongoose';
 import { getDatabase } from '../../shared/db/database';
 //Create Train
 export const createTrainService = async (payload: ITrain) => {
@@ -31,14 +31,33 @@ export const getSingleTrainService = async (id: string) => {
   return train;
 };
 
+/**
+ * Partial update from the edit form (dashboard doc D10): invalid ids read
+ * as not-found (404), a `trainNumber` owned by another train is rejected
+ * before the unique index would throw, and `runValidators` enforces the
+ * schema rules (`min: 0`, required strings) on the changed paths.
+ */
 export const updateTrainService = async (id: string, payload: ITrain) => {
-  const train = await Train.findByIdAndUpdate(id, payload, { new: true, runValidators: true });
-  if (!train) {
-    throw new Error('Train not found!');
+  if (!isValidObjectId(id)) return null;
+
+  if (typeof payload.trainNumber === 'string') {
+    const duplicate = await Train.findOne({
+      trainNumber: payload.trainNumber,
+      _id: { $ne: id },
+    });
+    if (duplicate) {
+      throw new Error('Train already exists!');
+    }
   }
+
+  return Train.findByIdAndUpdate(id, payload, { returnDocument: 'after', runValidators: true });
 };
 
 export const deleteTrainService = async (id: string) => {
+  if (!isValidObjectId(id)) {
+    throw new Error('Train not found!');
+  }
+
   const train = await Train.findByIdAndDelete(id);
 
   if (!train) {

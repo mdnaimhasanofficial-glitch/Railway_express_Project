@@ -15,5 +15,5 @@ trainRouter.post('/trains', requireRole('admin'), createTrain);
 trainRouter.get('/trains', getAllTrains);
 trainRouter.get('/schedules', requireRole('admin', 'operator'), getSchedules);
 trainRouter.get('/trains/:id', getSingleTrain);
-trainRouter.patch('/trains/:id', updateTrain);
-trainRouter.delete('trains/:id', deleteTrain);
+trainRouter.patch('/trains/:id', requireRole('admin'), updateTrain);
+trainRouter.delete('/trains/:id', requireRole('admin'), deleteTrain);

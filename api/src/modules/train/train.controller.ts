@@ -65,7 +65,13 @@ export const getSingleTrain = async (req: Request, res: Response) => {
 // Update Train
 export const updateTrain = async (req: Request, res: Response) => {
   try {
-    const train = await updateTrainService(req.params.id, req.body);
+    const id = typeof req.params.id === 'string' ? req.params.id : '';
+    const train = await updateTrainService(id, req.body);
+
+    if (!train) {
+      res.status(404).json({ success: false, message: 'Train not found!' });
+      return;
+    }
 
     res.status(200).json({
       success: true,
@@ -75,7 +81,7 @@ export const updateTrain = async (req: Request, res: Response) => {
   } catch (error) {
     res.status(400).json({
       success: false,
-      message: error.message,
+      message: error instanceof Error ? error.message : 'Unexpected error',
     });
   }
 };
@@ -83,7 +89,8 @@ export const updateTrain = async (req: Request, res: Response) => {
 // Delete Train
 export const deleteTrain = async (req: Request, res: Response) => {
   try {
-    const train = await deleteTrainService(req.params.id);
+    const id = typeof req.params.id === 'string' ? req.params.id : '';
+    const train = await deleteTrainService(id);
 
     res.status(200).json({
       success: true,
@@ -93,7 +100,7 @@ export const deleteTrain = async (req: Request, res: Response) => {
   } catch (error) {
     res.status(404).json({
       success: false,
-      message: error.message,
+      message: error instanceof Error ? error.message : 'Unexpected error',
     });
   }
 };

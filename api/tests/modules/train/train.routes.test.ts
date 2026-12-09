@@ -141,3 +141,134 @@ describe.runIf(dbAvailable)('POST /api/trains (admin-only, PM-020)', () => {
     expect(res.body.message).toBe('Train already exists!');
   });
 });
+
+describe.runIf(dbAvailable)('PATCH/DELETE /api/trains/:id (admin-only, D10)', () => {
+  let passenger: TestSession;
+  let operator: TestSession;
+  let admin: TestSession;
+  let editUrl: string;
+  let deleteUrl: string;
+
+  beforeAll(async () => {
+    passenger = await createRoleSession(app, 'trains-pd-passenger', 'passenger');
+    operator = await createRoleSession(app, 'trains-pd-operator', 'operator');
+    admin = await createRoleSession(app, 'trains-pd-admin', 'admin');
+
+    const edit = await request(app)
+      .post('/api/trains')
+      .set('cookie', admin.cookie)
+      .send(trainPayload({ trainNumber: `TRN-${RUN}-edit` }));
+    editUrl = `/api/trains/${String(edit.body.data._id)}`;
+
+    const doomed = await request(app)
+      .post('/api/trains')
+      .set('cookie', admin.cookie)
+      .send(trainPayload({ trainNumber: `TRN-${RUN}-delete` }));
+    deleteUrl = `/api/trains/${String(doomed.body.data._id)}`;
+  });
+
+  it('401 without a session and 403 for passenger and operator on both routes', async () => {
+    for (const url of [editUrl, deleteUrl]) {
+      const noSession = await request(app).patch(url).send({});
+      expect(noSession.status).toBe(401);
+
+      const asPassenger = await request(app)
+        .patch(url)
+        .set('cookie', passenger.cookie)
+        .send({});
+      expect(asPassenger.status).toBe(403);
+
+      const asOperator = await request(app)
+        .patch(url)
+        .set('cookie', operator.cookie)
+        .send({});
+      expect(asOperator.status).toBe(403);
+
+      const deleteNoSession = await request(app).delete(url);
+      expect(deleteNoSession.status).toBe(401);
+
+      const deletePassenger = await request(app)
+        .delete(url)
+        .set('cookie', passenger.cookie);
+      expect(deletePassenger.status).toBe(403);
+
+      const deleteOperator = await request(app)
+        .delete(url)
+        .set('cookie', operator.cookie);
+      expect(deleteOperator.status).toBe(403);
+    }
+  });
+
+  it('admin updates a train and the change persists (happy path)', async () => {
+    const res = await request(app)
+      .patch(editUrl)
+      .set('cookie', admin.cookie)
+      .send({ trainName: 'Renamed Test Express', ticketPrice: 1500 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.trainName).toBe('Renamed Test Express');
+
+    const single = await request(app).get(editUrl);
+    expect(single.status).toBe(200);
+    expect(single.body.data.trainName).toBe('Renamed Test Express');
+    expect(single.body.data.ticketPrice).toBe(1500);
+  });
+
+  it('negative fare → 400 and the stored value is unchanged (validation failure)', async () => {
+    const res = await request(app)
+      .patch(editUrl)
+      .set('cookie', admin.cookie)
+      .send({ ticketPrice: -50 });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+
+    const single = await request(app).get(editUrl);
+    expect(single.body.data.ticketPrice).toBe(1500);
+  });
+
+  it("another train's trainNumber → 400 'Train already exists!'", async () => {
+    const res = await request(app)
+      .patch(editUrl)
+      .set('cookie', admin.cookie)
+      .send({ trainNumber: `TRN-${RUN}-delete` });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe('Train already exists!');
+  });
+
+  it('unknown or malformed id → 404 for both routes', async () => {
+    const unknown = '/api/trains/000000000000000000000000';
+    const patched = await request(app)
+      .patch(unknown)
+      .set('cookie', admin.cookie)
+      .send({ trainName: 'Ghost' });
+    expect(patched.status).toBe(404);
+
+    const deleted = await request(app)
+      .delete(unknown)
+      .set('cookie', admin.cookie);
+    expect(deleted.status).toBe(404);
+
+    const badPatch = await request(app)
+      .patch('/api/trains/bad-id')
+      .set('cookie', admin.cookie)
+      .send({ trainName: 'Ghost' });
+    expect(badPatch.status).toBe(404);
+
+    const badDelete = await request(app)
+      .delete('/api/trains/bad-id')
+      .set('cookie', admin.cookie);
+    expect(badDelete.status).toBe(404);
+  });
+
+  it('admin deletes a train and it is gone (happy path)', async () => {
+    const res = await request(app)
+      .delete(deleteUrl)
+      .set('cookie', admin.cookie);
+    expect(res.status).toBe(200);
+
+    const single = await request(app).get(deleteUrl);
+    expect(single.status).toBe(404);
+  });
+});
