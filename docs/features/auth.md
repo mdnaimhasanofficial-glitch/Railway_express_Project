@@ -57,7 +57,7 @@ Client mirrors: name ≥ 2 chars, email format, password ≥ 8 chars (better-aut
 
 - `web/app/signup/page.tsx` (server) — guest shell (wordmark header + footer, same tokens as the homepage) + `<SignupForm />`.
 - `web/components/signup-form.tsx` (client) — name/email/password, `noValidate` with manual validation following the `search-form` pattern: error summary with anchor links, `aria-invalid` + `aria-describedby`, focus first invalid field, values preserved on error, pending state disables submit. Submits via `fetch` to `/api/auth/sign-up/email` (proxied, same-origin), maps the §4 responses, `router.push("/")` on success.
-- Guest header nav: the homepage header now carries a gold **Sign in** button (top right, `ml-auto`) linking to `/login`, added at your request after step 2. No `/signup` link yet — a sign-up link lands with the auth shell step. The form's "Sign in" cross-link arrived with step 2 (§7).
+- Guest header nav: the homepage header now carries a gold **Sign in** button (top right, `ml-auto`) linking to `/login`, added at your request after step 2. No `/signup` link yet — a sign-up link lands with the auth shell step. The form's "Sign in" cross-link arrived with step 2 (§7). Update (2026-12-09): `session-header.md` replaced the per-page headers with one shared component — guests see the Sign in button on every page (including `/login`/`/signup`), signed-in users get the account menu (details · Dashboard · Log out); still no `/signup` link.
 
 ## 6. Sign-in contract (WF-002)
 

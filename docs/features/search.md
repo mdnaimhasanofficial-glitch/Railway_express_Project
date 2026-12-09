@@ -41,9 +41,9 @@ docs/06 §14: one `h1`, ordered headings, landmarks, polite `role="status"` for 
 ## 7. Out of scope
 
 - Filter rail, sort control, `asOf`/refresh (docs/06 §7) — land with the real endpoint.
-- `GET /stations`, combobox typeahead, session-aware header.
+- `GET /stations`, combobox typeahead — land with the stations endpoint. The session-aware header landed in `session-header.md` (2026-12-09).
 - Select navigation target (booking wizard) — CTA is inert until that route exists.
 
 ## 8. Test plan (AGENTS 6)
 
-`web/` has no test runner (open item: docs/README §8). Gates: `npm run lint`, `npm run typecheck`, `npm run build`. Manual: one URL per state (`from=dhaka&to=chattogram` results · `to=rajshahi` sold out · `from=sylhet&to=rajshahi` empty · bare `/search` error), keyboard order, 360/768/1440px, dark mode, reduced motion.
+`web/` had no test runner when this shipped; vitest arrived with `session-header` (D4). Gates: `npm run lint`, `npm run typecheck`, `npm run build`. Manual: one URL per state (`from=dhaka&to=chattogram` results · `to=rajshahi` sold out · `from=sylhet&to=rajshahi` empty · bare `/search` error), keyboard order, 360/768/1440px, dark mode, reduced motion.

@@ -39,9 +39,9 @@ WCAG 2.1 AA (docs/06 §14): visible labels, one `h1`, ordered headings, landmark
 ## 6. Out of scope
 
 - Combobox typeahead over `/stations` — homepage uses native `<select>` with the four stations; typeahead lands with the search feature.
-- `/search` results page, `/stations` API, session-aware header (guest shell only: wordmark + the Sign in button added with auth step 2, no account menu).
+- `/search` results page, `/stations` API — each landed as its own feature. The header is session-aware now (account menu, sign-out): see `session-header.md`; this feature shipped the guest shell (wordmark + the Sign in button added with auth step 2).
 - Money formatting, availability/`asOf` (BR-056) — fares and seat counts are server data.
 
 ## 7. Test plan (AGENTS 6)
 
-`web/` has no test runner yet (open item: docs/README §8). Gates for this feature: `npm run lint`, `npm run typecheck`, `npm run build`. Manual checks: swap announces values, validation messages keyboard-reachable, form submits to correct URL, layout at 360/768/1440px, dark mode, reduced motion.
+`web/` had no test runner when this shipped; vitest arrived with `session-header` (D4), so its tests cover the header only — homepage gates stay `npm run lint`, `npm run typecheck`, `npm run build`. Manual checks: swap announces values, validation messages keyboard-reachable, form submits to correct URL, layout at 360/768/1440px, dark mode, reduced motion.
