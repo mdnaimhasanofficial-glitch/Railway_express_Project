@@ -4,14 +4,14 @@ Status: approved via the session-header task instruction (2026-12-09).
 
 ## 1. Goal
 
-After sign-in, every page shows the user's details top right: avatar (their image when they have one, a placeholder circle when they don't) plus name, opening a dropdown with the account details, a **Dashboard** link, and **Log out** (docs/06 §3 account menu). Guests keep the gold **Sign in** button. One shared header component replaces the four inline page headers.
+After sign-in, every page shows the user's details top right: avatar (their image when they have one, a placeholder circle when they don't) plus name, opening a dropdown with the account details, a **Dashboard** link (admin/operator only — PM-040 hides it for passengers, [dashboard](./dashboard.md) D2), and **Log out** (docs/06 §3 account menu). Guests keep the gold **Sign in** button. One shared header component replaces the four inline page headers.
 
 ## 2. Decisions (user, 2026-12-09)
 
 | # | Decision |
 | --- | --- |
 | D1 | Top right = avatar + name + dropdown (details · Dashboard · Log out), not an inline-only row. |
-| D2 | Dashboard is a **link only** in this feature; the page lands in a later feature, so `/dashboard` 404s until then. Label is "Dashboard" (docs/06 §3); docs/06 §2 currently lists `/account` for the passenger dashboard — the route is confirmed when that feature's doc lands, and this link is the single place to update. |
+| D2 | Dashboard is a **link only** in this feature; the page itself landed in the [dashboard](./dashboard.md) feature (2026-12-09), so the link resolves to `/dashboard`. Label is "Dashboard" (docs/06 §3); docs/06 §2 currently lists `/account` for the passenger dashboard — any route rename updates `user-menu.tsx` and the dashboard nav together. The link renders only when `hasDashboardAccess(user.role)` (dashboard doc D2: passengers have no dashboard — PM-040). |
 | D3 | The shared header renders on **all** existing pages: `/`, `/search`, `/login`, `/signup`. |
 | D4 | `web/` gains **vitest** (dev dependency) — closes the "no test runner" open item in homepage/search test plans. |
 
@@ -48,7 +48,7 @@ Rendered by each of the four pages at the top of its existing `min-h-svh` root d
 
 - **Trigger:** button with avatar + name + chevron, `aria-expanded`/`aria-controls`, focus-visible ring; closes on Escape (focus returns to trigger), outside click, or any item click.
 - **Avatar:** `user.image` → `<img src alt="">` (decorative, name is adjacent); otherwise a gold-tinted circle placeholder with a lucide `User` icon. Plain `<img>` with a justified `eslint-disable`: `next/image` would need remote-host config for arbitrary user image URLs (none exist yet — no new config, no new dependency).
-- **Dropdown:** ink card (`#172B35`, same board palette) containing name + email block, **Dashboard** link (`href="/dashboard"`, D2), **Log out** button → `POST /api/auth/sign-out` (better-auth endpoint already mounted; no API change) then `window.location.assign("/")` (same full-reload redirect pattern as the login form). Sign-out failure shows an inline error and keeps the session.
+- **Dropdown:** ink card (`#172B35`, same board palette) containing name + email block, **Dashboard** link (`href="/dashboard"`, D2 — rendered only for roles with dashboard access), **Log out** button → `POST /api/auth/sign-out` (better-auth endpoint already mounted; no API change) then client navigation to `/` via `router.push` (the cleared session cookie makes the RSC re-render the guest header). Sign-out failure shows an inline error and keeps the session.
 
 Disclosure pattern (`aria-expanded` + panel), not `role="menu"` — items are a plain link/button, so no menu-arrow-key contract is implied.
 
@@ -76,12 +76,12 @@ Disclosure pattern (`aria-expanded` + panel), not `role="menu"` — items are a 
 Runner: vitest in `web/` (D4), tests under `web/tests/` mirroring source paths; `renderToStaticMarkup` for markup assertions (no jsdom — keeps the dependency addition to vitest alone).
 
 - **`tests/lib/session.test.ts`** (mocked `next/headers` + `fetch`): happy path returns name/email/image and forwards cookies to the right URL · `image: null` → `null` image · no cookie → `null` without calling fetch · non-OK response → `null` · fetch rejection (API down) → `null` · payload missing `name` (validation failure) → `null`.
-- **`tests/components/site-header.test.tsx`**: guest → Sign in link, no avatar · user with image → `<img src>` + name, no Sign in · user without image → placeholder, no `<img>` · UserMenu initially closed → no Dashboard/Log out in markup.
+- **`tests/components/site-header.test.tsx`**: guest → Sign in link, no avatar · user with image → `<img src>` + name, no Sign in · user without image → placeholder, no `<img>` · UserMenu initially closed → no Dashboard/Log out in markup · fixtures carry a `role` (link visibility itself is unit-tested in `tests/lib/dashboard.test.ts`).
 - **Gates:** `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
 - **Manual:** sign in → details top right on all four pages; placeholder shown today (no user images exist yet); dropdown opens/closes via click, Escape, outside click; Log out clears the session and lands on `/`; API stopped → header degrades to guest; 360/768/1440 px, dark mode.
 
 ## 8. Out of scope
 
-- The `/dashboard` page itself (D2), profile page, `/account` route decision.
+- The profile page, `/account` route decision (the `/dashboard` page itself landed in [dashboard](./dashboard.md)).
 - Setting/uploading a user image — no endpoint or field input exists; this feature only renders `image` when present.
 - Responsive nav collapse to a Sheet (docs/06 §3), nav items Search/My bookings, `/signup` link in the header.

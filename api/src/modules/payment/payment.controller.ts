@@ -7,6 +7,7 @@ import {
   getBookingPaymentsService,
   updatePaymentStatusService,
   getPaymentByTransactionService,
+  listRefundsService,
 } from './payment.service.js';
 
 import { PaymentStatus, PaymentGateway } from './payment.model.js';
@@ -127,6 +128,24 @@ export const getPaymentByTransaction = async (
     res.status(400).json({
       success: false,
       message: error.message,
+    });
+  }
+};
+
+// 7. List Refunds (dashboard queue — docs/06 §13)
+export const getRefunds = async (_req: Request, res: Response) => {
+  try {
+    const refunds = await listRefundsService();
+
+    res.status(200).json({
+      success: true,
+      message: 'Refunds retrieved successfully!',
+      data: refunds,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error instanceof Error ? error.message : 'Unexpected error',
     });
   }
 };

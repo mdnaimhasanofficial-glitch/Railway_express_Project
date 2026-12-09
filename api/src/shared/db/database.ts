@@ -17,3 +17,12 @@ export async function connectDatabase() {
     throw error;
   }
 }
+
+/** Connected database handle for module services (getAuth pattern: read per call). */
+export function getDatabase() {
+  const db = mongoose.connection.db;
+  if (db === undefined) {
+    throw new Error('Database is not connected: run connectDatabase() first');
+  }
+  return db;
+}

@@ -4,6 +4,7 @@ import {
   deleteTrainService,
   getAllTrainsService,
   getSingleTrainService,
+  getSchedulesService,
   updateTrainService,
 } from './train.service';
 
@@ -93,6 +94,24 @@ export const deleteTrain = async (req: Request, res: Response) => {
     res.status(404).json({
       success: false,
       message: error.message,
+    });
+  }
+};
+
+// Get Schedules (dashboard oversight — docs/06 §13)
+export const getSchedules = async (_req: Request, res: Response) => {
+  try {
+    const schedules = await getSchedulesService();
+
+    res.status(200).json({
+      success: true,
+      message: 'Schedules retrieved successfully!',
+      data: schedules,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error instanceof Error ? error.message : 'Unexpected error',
     });
   }
 };

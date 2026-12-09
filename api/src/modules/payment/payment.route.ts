@@ -1,5 +1,7 @@
 import { Router } from 'express';
 
+import { requireRole } from '../../shared/authz';
+
 import {
   initiatePayment,
   getAllPayments,
@@ -7,6 +9,7 @@ import {
   getBookingPayments,
   updatePaymentStatus,
   getPaymentByTransaction,
+  getRefunds,
 } from './payment.controller.js';
 
 const paymentRouter = Router();
@@ -18,6 +21,9 @@ paymentRouter.get('/', getAllPayments);
 paymentRouter.get('/booking/:bookingId', getBookingPayments);
 
 paymentRouter.get('/transaction/:gateway/:transactionId', getPaymentByTransaction);
+
+// Before /:id — otherwise "refunds" matches the id param.
+paymentRouter.get('/refunds', requireRole('admin', 'operator'), getRefunds);
 
 paymentRouter.get('/:id', getSinglePayment);
 

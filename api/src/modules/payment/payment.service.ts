@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { getDatabase } from '../../shared/db/database';
 import Payment, { PaymentStatus, type PaymentGateway } from './payment.model.js';
 
 // 1. Initiate Payment
@@ -129,4 +130,60 @@ export const getPaymentByTransactionService = async (
   }
 
   return payment;
+};
+
+type RefundDoc = {
+  _id: mongoose.Types.ObjectId;
+  paymentId: unknown;
+  bookingId: unknown;
+  amountMinor: unknown;
+  status: unknown;
+  reason: unknown;
+  actor: unknown;
+  attemptCount: unknown;
+  nextRetryAt: unknown;
+  createdAt: unknown;
+};
+
+/**
+ * 7. List Refunds (dashboard queue — docs/06 §13 `/admin/refunds`).
+ * Read-only over doc 05 §3.8; the refund feature does not exist yet, so
+ * the collection is simply empty — no fabricated rows.
+ */
+export const listRefundsService = async (): Promise<Record<string, unknown>[]> => {
+  const docs = await getDatabase()
+    .collection<RefundDoc>('refunds')
+    .find(
+      {},
+      {
+        projection: {
+          _id: 1,
+          paymentId: 1,
+          bookingId: 1,
+          amountMinor: 1,
+          status: 1,
+          reason: 1,
+          actor: 1,
+          attemptCount: 1,
+          nextRetryAt: 1,
+          createdAt: 1,
+        },
+      },
+    )
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .toArray();
+
+  return docs.map((doc) => ({
+    id: String(doc._id),
+    paymentId: doc.paymentId,
+    bookingId: doc.bookingId,
+    amountMinor: doc.amountMinor,
+    status: doc.status,
+    reason: doc.reason,
+    actor: doc.actor,
+    attemptCount: doc.attemptCount,
+    nextRetryAt: doc.nextRetryAt,
+    createdAt: doc.createdAt,
+  }));
 };
