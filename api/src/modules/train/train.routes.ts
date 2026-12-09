@@ -11,7 +11,7 @@ import {
 
 export const trainRouter = Router();
 
-trainRouter.post('/trains', createTrain);
+trainRouter.post('/trains', requireRole('admin'), createTrain);
 trainRouter.get('/trains', getAllTrains);
 trainRouter.get('/schedules', requireRole('admin', 'operator'), getSchedules);
 trainRouter.get('/trains/:id', getSingleTrain);
