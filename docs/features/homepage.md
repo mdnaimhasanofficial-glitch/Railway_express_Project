@@ -1,6 +1,6 @@
 # Feature: Homepage (`/`)
 
-Status: approved via the homepage task instruction (2026-12-08). UI only — no backend calls, no fake data services.
+Status: approved via the homepage task instruction (2026-12-08). UI only — no backend calls, no fake data services. 2026-12-09: the search CTA navigates to the `/search/advanced` stub (see `search-advanced.md`).
 
 ## 1. Goal
 
@@ -27,10 +27,10 @@ Mapped onto existing shadcn semantic vars (`--primary`, `--background`, `--foreg
 
 ## 4. Search form contract (mirrors docs/06 §6)
 
-- Submit → `/search?from=…&to=…&date=…` (native GET form; shareable, back/forward-safe). Route lands with the search feature — homepage only builds the URL.
+- Submit → `/search/advanced?from=…&to=…&date=…` (native GET form; shareable, back/forward-safe) — the detailed-search page (`search-advanced.md`), which prefills its own form from these params. Was `/search?…` until 2026-12-09.
 - Values: station slugs (`dhaka`, `chattogram`, `sylhet`, `rajshahi`) — station code scheme is open (MQ-022), so no invented codes.
 - Swap: `aria-label="Swap origin and destination"`; polite live region announces new origin/destination (docs/06 §6 a11y).
-- Validation (inline, client): both required; From ≠ To → "Origin and destination must differ"; date not in the past. `aria-invalid` + `aria-describedby`, error summary with links to fields (docs/06 §14), focus first invalid field. Input values preserved on error.
+- Validation (inline, client) — **inactive since 2026-12-09**, deferred with the detailed search (`search-advanced.md`): both required; From ≠ To → "Origin and destination must differ"; date not in the past. `aria-invalid` + `aria-describedby`, error summary with links to fields (docs/06 §14), focus first invalid field. Input values preserved on error.
 
 ## 5. Accessibility
 
@@ -39,9 +39,10 @@ WCAG 2.1 AA (docs/06 §14): visible labels, one `h1`, ordered headings, landmark
 ## 6. Out of scope
 
 - Combobox typeahead over `/stations` — homepage uses native `<select>` with the four stations; typeahead lands with the search feature.
+- `/search/advanced` functionality — the route exists as an empty stub; the detailed form, validation, and results land there (`search-advanced.md`).
 - `/search` results page, `/stations` API — each landed as its own feature. The header is session-aware now (account menu, sign-out): see `session-header.md`; this feature shipped the guest shell (wordmark + the Sign in button added with auth step 2).
 - Money formatting, availability/`asOf` (BR-056) — fares and seat counts are server data.
 
 ## 7. Test plan (AGENTS 6)
 
-`web/` had no test runner when this shipped; vitest arrived with `session-header` (D4), so its tests cover the header only — homepage gates stay `npm run lint`, `npm run typecheck`, `npm run build`. Manual checks: swap announces values, validation messages keyboard-reachable, form submits to correct URL, layout at 360/768/1440px, dark mode, reduced motion.
+`web/` had no test runner when this shipped; vitest arrived with `session-header` (D4), so its tests cover the header only — homepage gates stay `npm run lint`, `npm run typecheck`, `npm run build`. Manual checks: swap announces values, validation messages keyboard-reachable, form submits to `/search/advanced`, layout at 360/768/1440px, dark mode, reduced motion.
