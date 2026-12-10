@@ -1,6 +1,6 @@
 # Feature: Search results (`/search`)
 
-Status: approved via the search-results task instruction (2026-12-08). Updated 2026-12-09 — fixture journeys removed: the results are live `GET /api/trains` rows filtered by the route server-side, and **Select train** navigates to `/search/advanced` with the same params (search-advanced.md). Per-class fares/duration stay deferred with the real search endpoint.
+Status: approved via the search-results task instruction (2026-12-08). Updated 2026-12-09 — fixture journeys removed: the results are live `GET /api/trains` rows filtered by the route server-side. Updated 2026-12-11 — **Book this train** navigates to the booking entry page `/bookings/new/seats` with the train id + search params (booking.md), instead of `/search/advanced`. Per-class fares/duration stay deferred with the real search endpoint.
 
 ## 1. Goal
 
@@ -12,7 +12,7 @@ Compare trains for an origin/destination/date and pick one (docs/06 §7, WF-003)
 - `web/lib/search.ts` parses + validates the query server-side: both stations known (`STATIONS`), `from ≠ to`, valid calendar date, not in the past. Any failure → **API error** state (same panel the client uses on load failure). No backend call on an invalid query.
 - Valid query → teal summary band (`h1` route, journey date, "All times Bangladesh Standard Time (UTC+6)") + results region.
 - The page then fetches `${API_URL}/api/trains` server-side (`cache: "no-store"`, 4s timeout — `fetchTrains`, `web/lib/trains.ts`) and keeps the rows matching the route (`matchRoute`, `web/lib/search.ts`: `source`/`destination` equal the query's station names), sorted by departure (times parsed for `HH:MM` ± `AM/PM`). Fetch failure → API-error state with **Try again** (re-GETs the same search URL) + Change search.
-- **Select train** → `/search/advanced?from=…&to=…&date=…` — the advanced page prefills the form and route-filters its own list (search-advanced.md §2).
+- **Book this train** → `/bookings/new/seats?train=<id>&from=…&to=…&date=…` — the booking entry page validates the query + train id server-side, shows the selected journey, and links back to this same search (booking.md §2). `/search/advanced` stays reachable from the home page's "Search trains" form.
 
 ## 3. States (required)
 
@@ -31,7 +31,7 @@ No loading state — the page server-renders the finished result (no in-flight c
 
 1. **Times** — departure/arrival exactly as stored (`07:00 AM`, `19:30`) with station names + track-line motif (homepage motif). No duration — stored times mix 12h/24h; it lands with the search endpoint.
 2. **Identity** — train name + mono number; chips from the DB row: fare (`৳500` from `ticketPrice`) and seats (`120 seats` / `Sold out` from `availableSeats`). No class breakdown — the train API has one fare, no per-class data yet.
-3. **Fare + CTA** — `from ৳500` (`ticketPrice`), **Select train** link (`h-11`, descriptive `aria-label` containing the visible label, WCAG 2.5.3) → `/search/advanced?from=…&to=…&date=…`. Sold-out train → disabled button, label "Sold out".
+3. **Fare + CTA** — `from ৳500` (`ticketPrice`), **Book this train** link (`h-11`, descriptive `aria-label` containing the visible label, WCAG 2.5.3) → `/bookings/new/seats?train=<id>&from=…&to=…&date=…`. Sold-out train → disabled button, label "Sold out".
 
 ## 5. Data
 
@@ -46,9 +46,9 @@ docs/06 §14: one `h1`, ordered headings, landmarks, polite `role="status"` for 
 - Filter rail, sort control, `asOf`/refresh (docs/06 §7) — land with the real endpoint.
 - Per-class chips and duration — the train API carries one fare and mixed 12h/24h times; both land with the search endpoint.
 - `GET /stations`, combobox typeahead — land with the stations endpoint. The session-aware header landed in `session-header.md` (2026-12-09).
-- Select navigation target beyond `/search/advanced` (booking wizard) — the CTA stops at the advanced page until that route exists.
+- The booking flow beyond its entry page (seat selection, passengers, payment) — landing there is booking.md; the wizard steps are a later task.
 
 ## 8. Test plan (AGENTS 6)
 
-- `web/tests/app/search/page.test.tsx` — valid query + matching trains → rows, status count, fare/seats chips, Select train link carrying the params, route filter hides other routes, departure order (AM/PM-aware) · no trains → empty panel · sold out → disabled CTA · fetch failure → error panel with Try again + Change search · invalid query → error panel and **no** fetch (validation failure). Gates: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
-- Manual: home → popular route → DB rows with a working Select train link to `/search/advanced`; a route with no trains → empty panel; stop the API → error panel, Try again re-GETs the search.
+- `web/tests/app/search/page.test.tsx` — valid query + matching trains → rows, status count, fare/seats chips, Book this train link targeting `/bookings/new/seats` with the train id + params, route filter hides other routes, departure order (AM/PM-aware) · no trains → empty panel · sold out → disabled CTA · fetch failure → error panel with Try again + Change search · invalid query → error panel and **no** fetch (validation failure). Gates: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
+- Manual: home → popular route → DB rows with a working Book this train link to `/bookings/new/seats` (and back to the same search); a route with no trains → empty panel; stop the API → error panel, Try again re-GETs the search.
